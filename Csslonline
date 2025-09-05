@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chance's Superstore</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: #f9f9f9;
+}
+header {
+  background: #fff;
+  padding: 1rem;
+  border-bottom: 1px solid #ddd;
+}
+header h1 {
+  margin: 0 0 .5rem;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+#searchBar, select, button {
+  padding: .5rem;
+  border: 1px solid #ccc;
+  border-radius: .4rem;
+}
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  padding: 1rem;
+}
+.product {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: .6rem;
+  padding: .5rem;
+  text-align: center;
+}
+.product img {
+  max-width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: .4rem;
+}
+.product button {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: .4rem .6rem;
+  border-radius: .4rem;
+  cursor: pointer;
+}
+.product button:hover {
+  background: #0056b3;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.4);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.modal.hidden { display: none; }
+.modal-content {
+  background: white;
+  padding: 1rem;
+  border-radius: .6rem;
+  width: 300px;
+}
+.close {
+  float: right;
+  cursor: pointer;
+}
+#cartItems div {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: .5rem;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chance's Superstore</h1>
+  <div class="controls">
+    <input id="searchBar" type="text" placeholder="Search items...">
+    <select id="categoryFilter">
+      <option value="All">All Categories</option>
+      <option>Furniture</option>
+      <option>Home</option>
+      <option>Appliances</option>
+      <option>Mini Appliances</option>
+      <option>Tools</option>
+      <option>Electronics</option>
+      <option>Stationery</option>
+      <option>Automotive</option>
+    </select>
+    <button id="cartBtn">🛒 Cart (<span id="cartCount">0</span>)</button>
+  </div>
+</header>
+
+<main id="productList"></main>
+
+<!-- Cart Modal -->
+<div id="cartModal" class="modal hidden">
+  <div class="modal-content">
+    <span class="close" id="closeCart">&times;</span>
+    <h2>Your Cart</h2>
+    <div id="cartItems"></div>
+    <h3>Total: $<span id="cartTotal">0.00</span></h3>
+    <button id="checkoutBtn">Proceed to Checkout</button>
+  </div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="checkoutModal" class="modal hidden">
+  <div class="modal-content">
+    <span class="close" id="closeCheckout">&times;</span>
+    <h2>Checkout</h2>
+    <form id="checkoutForm">
+      <label>Name:<input type="text" required></label>
+      <label>Contact:<input type="text" required></label>
+      <label>Address:<textarea required></textarea></label>
+      <label>
+        Delivery Option:
+        <select required>
+          <option>Delivery</option>
+          <option>In-store Pickup</option>
+        </select>
+      </label>
+      <button type="submit">Submit Order</button>
+    </form>
+  </div>
+</div>
+
+<script>
+const products = [
+  { name: "Wooden Chair", price: 45, category: "Furniture", img: "https://via.placeholder.com/150" },
+  { name: "Sofa Set", price: 300, category: "Furniture", img: "https://via.placeholder.com/150" },
+  { name: "Microwave Oven", price: 120, category: "Appliances", img: "https://via.placeholder.com/150" },
+  { name: "Mini Blender", price: 25, category: "Mini Appliances", img: "https://via.placeholder.com/150" },
+  { name: "Hammer", price: 10, category: "Tools", img: "https://via.placeholder.com/150" },
+  { name: "Smartphone", price: 500, category: "Electronics", img: "https://via.placeholder.com/150" },
+  { name: "Notebook", price: 3, category: "Stationery", img: "https://via.placeholder.com/150" },
+  { name: "Car Battery", price: 80, category: "Automotive", img: "https://via.placeholder.com/150" }
+];
+
+let cart = [];
+
+const productList = document.getElementById('productList');
+const searchBar = document.getElementById('searchBar');
+const categoryFilter = document.getElementById('categoryFilter');
+const cartBtn = document.getElementById('cartBtn');
+const cartModal = document.getElementById('cartModal');
+const closeCart = document.getElementById('closeCart');
+const cartItemsDiv = document.getElementById('cartItems');
+const cartCount = document.getElementById('cartCount');
+const cartTotal = document.getElementById('cartTotal');
+const checkoutBtn = document.getElementById('checkoutBtn');
+const checkoutModal = document.getElementById('checkoutModal');
+const closeCheckout = document.getElementById('closeCheckout');
+const checkoutForm = document.getElementById('checkoutForm');
+
+function displayProducts() {
+  productList.innerHTML = '';
+  const searchText = searchBar.value.toLowerCase();
+  const selectedCat = categoryFilter.value;
+  products
+    .filter(p => (selectedCat === 'All' || p.category === selectedCat) &&
+                 p.name.toLowerCase().includes(searchText))
+    .forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'product';
+      div.innerHTML = `
+        <img src="${p.img}" alt="${p.name}">
+        <h4>${p.name}</h4>
+        <p>$${p.price}</p>
+        <small>${p.category}</small><br>
+        <button>Add to Cart</button>
+      `;
+      div.querySelector('button').onclick = () => addToCart(p);
+      productList.appendChild(div);
+    });
+}
+
+function addToCart(product) {
+  const item = cart.find(i => i.name === product.name);
+  if (item) {
+    item.qty++;
+  } else {
+    cart.push({ ...product, qty: 1 });
+  }
+  updateCartCount();
+}
+
+function updateCartCount() {
+  cartCount.textContent = cart.reduce((sum, i) => sum + i.qty, 0);
+}
+
+function showCart() {
+  cartItemsDiv.innerHTML = '';
+  let total = 0;
+  cart.forEach((item, idx) => {
+    total += item.price * item.qty;
+    const row = document.createElement('div');
+    row.innerHTML = `
+      ${item.name} x${item.qty} - $${(item.price * item.qty).toFixed(2)}
+      <div>
+        <button onclick="changeQty(${idx}, 1)">+</button>
+        <button onclick="changeQty(${idx}, -1)">-</button>
+        <button onclick="removeItem(${idx})">Remove</button>
+      </div>
+    `;
+    cartItemsDiv.appendChild(row);
+  });
+  cartTotal.textContent = total.toFixed(2);
+}
+
+function changeQty(index, delta) {
+  cart[index].qty += delta;
+  if (cart[index].qty <= 0) cart.splice(index, 1);
+  updateCartCount();
+  showCart();
+}
+
+function removeItem(index) {
+  cart.splice(index, 1);
+  updateCartCount();
+  showCart();
+}
+
+cartBtn.onclick = () => { showCart(); cartModal.classList.remove('hidden'); };
+closeCart.onclick = () => cartModal.classList.add('hidden');
+checkoutBtn.onclick = () => { checkoutModal.classList.remove('hidden'); };
+closeCheckout.onclick = () => checkoutModal.classList.add('hidden');
+checkoutForm.onsubmit = e => {
+  e.preventDefault();
+  alert("Order placed successfully!");
+  cart = [];
+  updateCartCount();
+  cartModal.classList.add('hidden');
+  checkoutModal.classList.add('hidden');
+};
+
+searchBar.oninput = displayProducts;
+categoryFilter.onchange = displayProducts;
+
+displayProducts();
+</script>
+</body>
+</html>
